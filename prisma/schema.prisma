@@ -1,0 +1,327 @@
+// ReplyMate AI — data model (approved ERD, STEP 0 + approved additions:
+// VerificationToken, LabelAssignment).
+//
+// Portability rules:
+// - SQLite has no native Prisma enums: enum-like columns are String, validated
+//   by zod + TypeScript const objects (src/lib/domain.ts). A PostgreSQL swap
+//   (required before Phase 4) may promote these to native enums in one migration.
+// - Every tenant-scoped table carries userId so ownership checks are a single
+//   predicate (approved answer #2).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String?
+  passwordHash    String?
+  emailVerifiedAt DateTime?
+  // Incremented on password change / account deletion to invalidate JWTs.
+  tokenVersion    Int       @default(0)
+  deletedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  preference          UserPreference?
+  subscription        Subscription?
+  connectedAccounts   ConnectedAccount[]
+  conversations       Conversation[]
+  conversationLabels  ConversationLabel[]
+  usageRecords        UsageRecord[]
+  verificationTokens  VerificationToken[]
+  messages            Message[]
+  replySuggestions    ReplySuggestion[]
+  messageApprovals    MessageApproval[]
+  aiProviderSettings  AiProviderSettings?
+}
+
+// First-party email verification + password reset tokens (hashed at rest).
+model VerificationToken {
+  id         String    @id @default(cuid())
+  userId     String
+  purpose    String // EMAIL_VERIFY | PASSWORD_RESET
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+}
+
+model UserPreference {
+  userId               String   @id
+  defaultTone          String   @default("professional")
+  defaultVariant       String   @default("professional")
+  defaultReplyLanguage String   @default("en")
+  uiLanguage           String   @default("en") // UI chrome stays English (approved answer #6)
+  timezone             String   @default("UTC")
+  theme                String   @default("system")
+  aiAutoSuggest        Boolean  @default(true)
+  // Approved answer #7: message content retention, 90 days default, configurable.
+  retentionDays        Int      @default(90)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Subscription {
+  id                 String    @id @default(cuid())
+  userId             String    @unique
+  plan               String    @default("FREE") // FREE | STARTER | PRO | BUSINESS (config-only until payments confirmed)
+  status             String    @default("ACTIVE") // ACTIVE | TRIALING | PAST_DUE | CANCELED
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  provider           String    @default("none") // none until a payment provider is confirmed (approved answer #1)
+  providerRef        String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UsageRecord {
+  id        String   @id @default(cuid())
+  userId    String
+  kind      String // AI_SUGGESTION | AI_TRANSLATE | AI_GRAMMAR | AI_ADJUST | OUTBOUND_MESSAGE | WEBHOOK_EVENT
+  quantity  Int      @default(1)
+  metadata  Json?
+  occurredAt DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, occurredAt])
+}
+
+model ConnectedAccount {
+  id                String    @id @default(cuid())
+  userId            String
+  platform          String // TELEGRAM | INSTAGRAM | FACEBOOK | WHATSAPP | DEMO
+  externalAccountId String
+  externalUsername  String?
+  displayName       String?
+  avatarUrl         String?
+  status            String    @default("PENDING") // PENDING | ACTIVE | EXPIRED | REVOKED | ERROR | DISABLED
+  isDemo            Boolean   @default(false) // drives the DEMO watermark everywhere (non-negotiable)
+  scopes            Json?
+  metadata          Json?
+  lastSyncedAt      DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  oauthToken    OAuthToken?
+  conversations Conversation[]
+  webhookEvents WebhookEvent[]
+
+  @@unique([userId, platform, externalAccountId])
+  @@index([userId, status])
+}
+
+// OAuth/bot tokens encrypted at rest (AES-256-GCM). Plaintext never leaves
+// this table and is never serialized to clients or logs.
+model OAuthToken {
+  id                    String    @id @default(cuid())
+  connectedAccountId    String    @unique
+  accessTokenCiphertext String
+  refreshTokenCiphertext String?
+  iv                    String
+  authTag               String
+  keyVersion            Int       @default(1)
+  algorithm             String    @default("AES-256-GCM")
+  expiresAt             DateTime?
+  scope                 String?
+  lastRefreshedAt       DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  connectedAccount ConnectedAccount @relation(fields: [connectedAccountId], references: [id], onDelete: Cascade)
+}
+
+model Conversation {
+  id                   String    @id @default(cuid())
+  userId               String
+  connectedAccountId   String
+  externalConversationId String
+  channel              String // TELEGRAM | INSTAGRAM_DM | MESSENGER | WHATSAPP | DEMO
+  participantName      String?
+  participantExternalId String?
+  participantAvatarUrl String?
+  lastMessageAt        DateTime?
+  lastMessagePreview   String?
+  unreadCount          Int       @default(0)
+  status               String    @default("OPEN") // OPEN | ARCHIVED
+  aiEnabled            Boolean   @default(true)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connectedAccount ConnectedAccount @relation(fields: [connectedAccountId], references: [id], onDelete: Cascade)
+  messages         Message[]
+  labelAssignments LabelAssignment[]
+  replySuggestions ReplySuggestion[]
+
+  @@unique([connectedAccountId, externalConversationId])
+  @@index([userId, lastMessageAt])
+}
+
+model Message {
+  id               String    @id @default(cuid())
+  conversationId   String
+  userId           String
+  direction        String // INBOUND | OUTBOUND
+  senderType       String // CUSTOMER | USER | SYSTEM
+  status           String    @default("RECEIVED") // RECEIVED | PENDING_APPROVAL | QUEUED | SENT | DELIVERED | READ | FAILED | CANCELED | REJECTED
+  body             String
+  bodyTranslated   String?
+  externalMessageId String?
+  externalStatus   String?
+  errorReason      String?
+  sentAt           DateTime?
+  deliveredAt      DateTime?
+  readAt           DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  conversation     Conversation       @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replySuggestions ReplySuggestion[]
+  approval         MessageApproval?
+
+  @@unique([conversationId, externalMessageId])
+  @@index([userId, createdAt])
+}
+
+model ReplySuggestion {
+  id             String    @id @default(cuid())
+  messageId      String
+  conversationId String
+  userId         String
+  variant        String // PROFESSIONAL | FRIENDLY | SHORT
+  tone           String // 8 approved tones (src/lib/domain.ts)
+  language       String // en | om | am (extensible config)
+  body           String
+  status         String    @default("NEW") // NEW | USED | DISMISSED | EXPIRED
+  confidence     Float?
+  lowConfidence  Boolean   @default(false) // required flag for om/am outputs
+  flags          Json?
+  provider       String?
+  model          String?
+  latencyMs      Int?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  message      Message      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  conversation Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// The human-in-the-loop record. No outbound message may exist without one.
+model MessageApproval {
+  id           String   @id @default(cuid())
+  messageId    String   @unique
+  suggestionId String?
+  userId       String
+  action       String // APPROVED | REJECTED | EDITED_APPROVED
+  finalBody    String
+  ip           String?
+  userAgent    String?
+  decidedAt    DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ConversationLabel {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  color     String   @default("zinc")
+  sortOrder Int      @default(0)
+  isSystem  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignments  LabelAssignment[]
+
+  @@unique([userId, name])
+}
+
+model LabelAssignment {
+  conversationId  String
+  labelId         String
+  assignedByUserId String?
+  createdAt       DateTime @default(now())
+
+  conversation Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  label        ConversationLabel @relation(fields: [labelId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, labelId])
+}
+
+model WebhookEvent {
+  id                String    @id @default(cuid())
+  platform          String
+  connectedAccountId String?
+  externalEventId   String?
+  payloadHash       String    @unique // idempotency key
+  payload           Json?
+  signatureValid    Boolean   @default(false)
+  status            String    @default("RECEIVED") // RECEIVED | QUEUED | PROCESSING | PROCESSED | FAILED | REJECTED_SIGNATURE | DUPLICATE_SKIPPED
+  attempts          Int       @default(0)
+  lastError         String?
+  receivedAt        DateTime  @default(now())
+  processedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  connectedAccount ConnectedAccount? @relation(fields: [connectedAccountId], references: [id], onDelete: SetNull)
+
+  @@index([platform, status])
+}
+
+// BYOK AI provider config + server-side onboarding wizard progress
+// (change request: BYOK onboarding wizard, Settings > AI Provider).
+//
+// Secret handling (same guarantees as OAuthToken):
+// - The user's Gemini key is encrypted at rest with the AES-256-GCM vault
+//   (src/lib/crypto/encryption.ts); plaintext is never serialized to clients
+//   or logs. Only apiKeyLast4 (display) is ever returned.
+// - Wizard progress is persisted per user. step4Done is ONLY set after a
+//   successful Google test call — it is never completed directly by the client.
+model AiProviderSettings {
+  userId            String    @id
+  provider          String    @default("gemini") // BYOK provider id (extensible)
+  apiKeyCiphertext  String?
+  apiKeyIv          String?
+  apiKeyAuthTag     String?
+  apiKeyKeyVersion  Int       @default(1)
+  apiKeyLast4       String?
+  keyValidatedAt    DateTime? // set only after the one-shot Google validation call succeeds
+  consentVersion    String?
+  consentAcceptedAt DateTime?
+  step1Done         Boolean   @default(false) // signed in to Google AI Studio
+  step2Done         Boolean   @default(false) // created + copied the key
+  step3Done         Boolean   @default(false) // pasted the key
+  step4Done         Boolean   @default(false) // consent given + key verified by Google
+  wizardStartedAt   DateTime?
+  wizardCompletedAt DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
