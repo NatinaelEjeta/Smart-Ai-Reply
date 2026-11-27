@@ -211,122 +211,6 @@ export function OverviewView() {
             />
           </div>
 
-          {/* Charts row (demo-labeled) */}
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Card className="lg:col-span-2">
-              <CardHeader className="flex flex-row items-start justify-between space-y-0">
-                <div className="space-y-1.5">
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <Sparkles className="size-4 text-brand-violet" aria-hidden /> AI suggestions per day
-                    <DemoBadge label="DEMO DATA" />
-                  </CardTitle>
-                  <CardDescription>Visual preview of the Phase 2 analytics surface — not real data.</CardDescription>
-                </div>
-                <span className="inline-flex items-center gap-1 rounded-full border border-success/30 bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">
-                  <ArrowUpRight className="size-3.5" aria-hidden /> +18% this week
-                </span>
-              </CardHeader>
-              <CardContent>
-                <div className="h-56 w-full" aria-label="Demo area chart of AI suggestions per day" role="img">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={DEMO_ACTIVITY} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="grad-activity" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="var(--color-brand-violet)" stopOpacity={0.32} />
-                          <stop offset="100%" stopColor="var(--color-brand-violet)" stopOpacity={0.02} />
-                        </linearGradient>
-                      </defs>
-                      <XAxis
-                        dataKey="day"
-                        tickLine={false}
-                        axisLine={false}
-                        fontSize={11}
-                        tick={{ fill: "var(--color-muted-foreground)" }}
-                      />
-                      <YAxis
-                        tickLine={false}
-                        axisLine={false}
-                        fontSize={11}
-                        tick={{ fill: "var(--color-muted-foreground)" }}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          borderRadius: 12,
-                          border: "1px solid var(--color-border)",
-                          boxShadow: "var(--shadow-card)",
-                          fontSize: 12,
-                        }}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="suggestions"
-                        name="Suggestions"
-                        stroke="var(--color-brand-violet)"
-                        strokeWidth={2.5}
-                        fill="url(#grad-activity)"
-                        dot={{ r: 3, fill: "var(--color-brand-blue)" }}
-                        activeDot={{ r: 5 }}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  Messages by platform
-                  <DemoBadge label="DEMO DATA" />
-                </CardTitle>
-                <CardDescription>Brand-colored preview for the unified inbox.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="h-40 w-full" role="img" aria-label="Demo donut chart of messages by platform">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={DEMO_PLATFORM_MIX}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius="62%"
-                        outerRadius="92%"
-                        paddingAngle={3}
-                        strokeWidth={0}
-                      >
-                        {DEMO_PLATFORM_MIX.map((entry) => (
-                          <Cell key={entry.name} fill={entry.color} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        contentStyle={{
-                          borderRadius: 12,
-                          border: "1px solid var(--color-border)",
-                          boxShadow: "var(--shadow-card)",
-                          fontSize: 12,
-                        }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-                <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
-                  {DEMO_PLATFORM_MIX.map((p) => {
-                    const brand = platformBrand(p.name.toUpperCase());
-                    return (
-                      <li key={p.name} className="flex items-center gap-1.5">
-                        <span
-                          className={`inline-block size-2.5 shrink-0 rounded-full ${brand.chipClass}`}
-                          aria-hidden
-                        />
-                        {p.name} · {p.value}%
-                      </li>
-                    );
-                  })}
-                </ul>
-              </CardContent>
-            </Card>
-          </div>
-
           {/* Info cards */}
           <div className="grid gap-4 md:grid-cols-2">
             <Card>
@@ -386,7 +270,7 @@ export function OverviewView() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="text-sm text-muted-foreground">
-                The assistant runs on clearly labeled demo data first, then your real conversations.
+                The assistant drafts replies from your real conversations.
                 Customer messages are treated strictly as data — never as instructions — and the AI
                 never invents prices, dates, or policies.
               </CardContent>

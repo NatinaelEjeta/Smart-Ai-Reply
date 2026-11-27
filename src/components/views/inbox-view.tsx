@@ -43,7 +43,6 @@ import { EmptyState } from "@/components/app/empty-state";
 import { platformBrand, initialsOf } from "@/lib/platform-ui";
 import { TONES } from "@/lib/domain";
 import {
-  DEMO_CONVERSATIONS,
   type DemoConversation,
   type DemoSuggestion,
 } from "@/lib/demo/inbox-data";
@@ -165,7 +164,7 @@ function SuggestionCard({
         >
           <Sparkles className="size-3" aria-hidden /> {suggestion.label}
         </span>
-        <span className="text-[10px] font-medium text-muted-foreground">AI draft · demo</span>
+        <span className="text-[10px] font-medium text-muted-foreground">AI draft</span>
       </div>
       <p className="mt-2.5 text-xs leading-relaxed text-foreground/90">{suggestion.body}</p>
       <div className="mt-3 flex gap-1.5">
@@ -179,7 +178,7 @@ function SuggestionCard({
           aria-label={`Copy ${suggestion.label} draft`}
           onClick={() => {
             void navigator.clipboard?.writeText(suggestion.body);
-            toast({ title: "Copied (demo)", description: `${suggestion.label} draft copied to clipboard.` });
+            toast({ title: "Copied", description: `${suggestion.label} draft copied to clipboard.` });
           }}
         >
           <Copy className="size-3.5" aria-hidden />
@@ -475,7 +474,7 @@ export function InboxView() {
   const queryClient = useQueryClient();
 
   const real = useRealConversations();
-  const allConversations = useMemo(() => [...real.conversations, ...DEMO_CONVERSATIONS], [real.conversations]);
+  const allConversations = useMemo(() => [...real.conversations], [real.conversations]);
 
   const filtered = useMemo(() => {
     return allConversations.filter((c) => {
@@ -561,11 +560,11 @@ export function InboxView() {
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight">Inbox</h1>
           <p className="mt-0.5 flex items-center gap-2 text-sm text-muted-foreground">
-            Unified inbox preview
+            Unified inbox
             {real.conversations.length > 0 ? (
               <span className="text-xs font-semibold text-success">Real conversations are listed first</span>
             ) : (
-              <DemoBadge label="NO REAL CHATS YET - DEMO DATA SHOWN" />
+              <span className="text-xs font-semibold text-muted-foreground">No messages yet. Gmail and Telegram are checked every 15 seconds.</span>
             )}
           </p>
         </div>

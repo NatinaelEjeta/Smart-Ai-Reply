@@ -88,7 +88,7 @@ export const POST = withAuth(async (req, { user }) => {
           tone,
           convo.channel
         ),
-        maxOutputTokens: 700,
+        maxOutputTokens: 2048,
         temperature: 0.5,
       },
       { isDemo: false }

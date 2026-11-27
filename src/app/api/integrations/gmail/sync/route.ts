@@ -24,7 +24,7 @@ import {
 
 const MAX_BODY = 4000;
 const QUERY =
-  "in:inbox newer_than:7d -category:promotions -category:social -category:updates -category:forums";
+  "in:inbox newer_than:30d -category:promotions -category:social -category:updates -category:forums";
 
 function isUniqueViolation(error: unknown): boolean {
   return (
@@ -99,9 +99,11 @@ export const POST = withAuth(async (_req, { user }) => {
           labels.includes("DRAFT") ||
           !from ||
           from.email === self ||
-          isAutomated(m) ||
+          (process.env.GMAIL_INCLUDE_AUTOMATED !== "true" && isAutomated(m)) ||
           (!text.trim() && !subject)
         ) {
+          console.log("[gmail] skipped", JSON.stringify({ inbox: labels.includes("INBOX"), sent: labels.includes("SENT"), draft: labels.includes("DRAFT"), noFrom: !from, self: from?.email === self, automated: isAutomated(m), empty: !text.trim() && !subject }));
+          console.log("[gmail] skipped", JSON.stringify({ inbox: labels.includes("INBOX"), sent: labels.includes("SENT"), draft: labels.includes("DRAFT"), noFrom: !from, self: from?.email === self, automated: isAutomated(m), empty: !text.trim() && !subject }));
           skippedNow.push(m.id);
           skipped += 1;
           continue;

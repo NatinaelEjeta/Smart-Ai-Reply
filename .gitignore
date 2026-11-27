@@ -20,3 +20,5 @@ tsconfig.tsbuildinfo
 *.bak
 *.bak2
 *.pid
+
+local-tools/

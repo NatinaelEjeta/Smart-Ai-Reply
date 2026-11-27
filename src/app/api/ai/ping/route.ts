@@ -28,7 +28,7 @@ export const POST = withAuth(async (_req, { user }) => {
       {
         purpose: "AI_TRANSLATE",
         messages: [{ role: "user", content: "Reply with the single word: pong" }],
-        maxOutputTokens: 16,
+        maxOutputTokens: 256,
       },
       { isDemo: true }
     );

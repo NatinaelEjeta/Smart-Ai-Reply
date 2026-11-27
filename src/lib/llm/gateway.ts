@@ -221,9 +221,22 @@ export async function getAiStatus(
   userId: string,
   accounts: { real: number; demo: number }
 ): Promise<AiStatusPayload> {
-  const resolved = resolveProviderSafely();
-  const dataMode = readDataMode();
-  const termsConfirmed = isProviderTermsConfirmed();
+  const byokKey = await getUserGeminiKey(userId).catch(() => null);
+  const resolved: ResolvedProvider = byokKey
+    ? (() => {
+        const instance = new GeminiProvider({
+          chain: { keys: [byokKey], models: parseGeminiChain().models },
+        });
+        return {
+          providerId: "gemini",
+          info: instance.describe(),
+          configured: instance.isConfigured(),
+          instance,
+        };
+      })()
+    : resolveProviderSafely();
+  const dataMode = byokKey ? "real" : readDataMode();
+  const termsConfirmed = byokKey ? true : isProviderTermsConfirmed();
   const caps = readLlmCaps();
 
   const evaluation = evaluateAiContext({

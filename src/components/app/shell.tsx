@@ -47,7 +47,7 @@ const NAV: Array<{
   badge?: string;
 }> = [
   { id: "overview", label: "Dashboard", icon: LayoutDashboard },
-  { id: "inbox", label: "Inbox", icon: Inbox, badge: "Demo" },
+  { id: "inbox", label: "Inbox", icon: Inbox },
   { id: "accounts", label: "Connected accounts", icon: Link2 },
   { id: "settings", label: "Settings", icon: Settings },
 ];
