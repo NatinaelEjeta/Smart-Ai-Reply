@@ -65,11 +65,14 @@ class ResendMailer implements Mailer {
 export function getMailer(): Mailer {
   const driver = process.env.MAIL_DRIVER ?? "console";
   if (driver === "resend") return new ResendMailer();
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("MAIL_DRIVER must be resend in production");
+  }
   return new ConsoleMailer();
 }
 
 // Dev-only affordance: expose one-time tokens in API responses when no real
 // mail delivery is configured. Never true when MAIL_DRIVER=resend.
 export function isDevMail(): boolean {
-  return (process.env.MAIL_DRIVER ?? "console") === "console";
+  return process.env.NODE_ENV !== "production" && (process.env.MAIL_DRIVER ?? "console") === "console";
 }
