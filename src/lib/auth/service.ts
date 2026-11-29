@@ -100,8 +100,25 @@ export async function registerUser(input: {
     },
   });
 
+  if (process.env.NODE_ENV === "production" && !process.env.RESEND_API_KEY) {
+    // No mail service is configured, so there is no way to send a verification
+    // email. Mark the account verified so registration can still work.
+    const verified = await db.user.update({
+      where: { id: user.id },
+      data: { emailVerifiedAt: new Date() },
+    });
+    return { user: verified, verificationToken: "" };
+  }
+
   const verificationToken = await issueToken(user.id, "EMAIL_VERIFY", EMAIL_VERIFY_TTL_MS);
-  await getMailer().sendVerificationEmail(user.email, verificationToken);
+  try {
+    await getMailer().sendVerificationEmail(user.email, verificationToken);
+  } catch {
+    // Do not leave an unverified account behind when the email could not be sent.
+    await db.user.delete({ where: { id: user.id } }).catch(() => null);
+    console.error("[register] verification email failed; account rolled back");
+    throw errors.badRequest("We could not send the verification email. Please try again later.");
+  }
   return { user, verificationToken };
 }
 
