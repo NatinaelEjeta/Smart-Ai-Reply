@@ -11,6 +11,7 @@ export const TONES = [
   "enthusiastic",
   "direct",
   "apologetic",
+  "romantic",
 ] as const;
 export type Tone = (typeof TONES)[number];
 
